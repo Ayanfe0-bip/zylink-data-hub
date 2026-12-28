@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { NetworkCode } from "@/lib/mele-data-plans";
 
@@ -24,6 +24,7 @@ const networks: NetworkCode[] = [
 ];
 
 export default function DataPage() {
+  const checkoutKey = useRef<string | null>(null);
   const [network, setNetwork] = useState<NetworkCode | "">("");
   const [selectedPlan, setSelectedPlan] = useState<DataPlan | null>(null);
   const [availablePlans, setAvailablePlans] = useState<DataPlan[]>([]);
@@ -87,6 +88,7 @@ export default function DataPage() {
   }, []);
 
   function handleNetworkChange(item: NetworkCode) {
+    checkoutKey.current = null;
     setNetwork(item);
     setSelectedPlan(null);
     setPhone("");
@@ -98,12 +100,13 @@ export default function DataPage() {
       return;
     }
 
-    setIsPurchasing(true);
-    setNotice("Submitting your test order. Please wait...");
-    setNoticeType("success");
+    if (!checkoutKey.current) {
+      checkoutKey.current = crypto.randomUUID();
+    }
 
-    const transactionId =
-      "ZYL-" + Date.now().toString(36).toUpperCase();
+    setIsPurchasing(true);
+    setNotice("Processing your purchase securely...");
+    setNoticeType("success");
 
     try {
       const response = await fetch("/api/mele/purchase", {
@@ -115,38 +118,42 @@ export default function DataPage() {
           network,
           planId: selectedPlan.planId,
           phone,
+          idempotencyKey: checkoutKey.current,
         }),
       });
 
       const result = await response.json();
-      const providerResult = result.result || {};
 
-      const reference =
-        providerResult.reference ||
-        providerResult.ref ||
-        providerResult.transaction_id ||
-        providerResult.id ||
-        transactionId;
+      if (result.status === "PENDING") {
+        setNotice(
+          result.message ||
+            "Your purchase is awaiting provider confirmation. Please do not submit another order."
+        );
+        setNoticeType("success");
+        return;
+      }
 
       if (!response.ok || !result.ok) {
         setNotice(
-          result.message ||
-            "The test order could not be processed. Please try again."
+          result.message || "Your purchase could not be completed."
         );
         setNoticeType("error");
         return;
       }
 
-      setNotice(
-        "Test order submitted successfully. " +
-          (providerResult.message || "Provider request accepted.") +
-          " This is a simulated test transaction, not a live purchase."
-      );
+      if (result.status === "SUCCESS") {
+        setNotice(
+          result.message || "Your data delivery has been confirmed."
+        );
+        setNoticeType("success");
+        return;
+      }
 
+      setNotice(result.message || "Purchase status received.");
       setNoticeType("success");
     } catch {
       setNotice(
-        "We could not reach the purchase service. Please check your connection."
+        "We could not confirm the request. You can retry safely without creating a new checkout reference."
       );
       setNoticeType("error");
     } finally {
@@ -245,6 +252,7 @@ export default function DataPage() {
                       item.planId === Number(event.target.value)
                   );
 
+                  checkoutKey.current = null;
                   setSelectedPlan(plan || null);
                   setPhone("");
                   setNotice("");
@@ -291,6 +299,7 @@ export default function DataPage() {
                 value={phone}
                 maxLength={13}
                 onChange={(event) => {
+                  checkoutKey.current = null;
                   setPhone(event.target.value.replace(/\s/g, ""));
                   setNotice("");
                 }}
@@ -331,7 +340,7 @@ export default function DataPage() {
               onClick={handlePurchaseClick}
               disabled={isPurchasing}
             >
-              {isPurchasing ? "Processing test order..." : "Purchase Now"}
+              {isPurchasing ? "Processing purchase..." : "Purchase Now"}
               <span>{isPurchasing ? "…" : "→"}</span>
             </button>
           )}
@@ -345,14 +354,6 @@ export default function DataPage() {
               {notice}
             </div>
           )}
-
-          <div className="data-test-notice">
-            <span>ⓘ</span>
-            <p>
-              Test mode is enabled. No customer payment is collected.
-              Purchases are simulated and are not live data deliveries.
-            </p>
-          </div>
         </section>
 
         <footer className="data-footer">
@@ -392,7 +393,7 @@ export default function DataPage() {
 
         .data-brand > span:last-child > span {
           color: #0875df;
-        }
+                  }
 
         .data-brand-mark {
           width: 39px;
@@ -400,728 +401,421 @@ export default function DataPage() {
           display: grid;
           place-items: center;
           border-radius: 12px;
-          background: linear-gradient(135deg, #087be0, #0756b8);
+          background: #111;
           color: #fff;
+          font-size: 18px;
+          font-weight: 900;
+          letter-spacing: -1px;
         }
 
-        .data-header-right {
+        .data-brand > span:last-child {
           display: flex;
-          align-items: center;
-          gap: 22px;
-          color: #8293a8;
+          flex-direction: column;
+          gap: 2px;
+        }
+
+        .data-brand > span:last-child strong {
+          color: #171717;
+          font-size: 15px;
+          font-weight: 850;
+          letter-spacing: -.5px;
+        }
+
+        .data-brand > span:last-child > span {
+          color: #777;
           font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 1px;
+          font-weight: 650;
+          letter-spacing: 1.5px;
+          text-transform: uppercase;
         }
 
-        .back-dashboard {
-          color: #0875df;
-          text-decoration: none;
-          font-size: 12px;
-          letter-spacing: 0;
-        }
-
-        .data-content {
-          width: min(100% - 32px, 850px);
+        .data-page-content {
+          width: min(100% - 40px, 1080px);
           margin: 0 auto;
-          padding: 52px 0 25px;
+          padding: 55px 0 80px;
         }
 
-        .data-intro {
-          margin-bottom: 28px;
+        .data-heading {
+          margin-bottom: 30px;
         }
 
-        .data-kicker,
-        .data-step-label {
-          color: #0875df;
-          font-size: 10px;
-          font-weight: 900;
-          letter-spacing: 1.3px;
-        }
-
-        .data-intro h1 {
-          margin: 10px 0;
-          color: #193451;
-          font-size: clamp(27px, 5vw, 37px);
-          font-weight: 900;
-        }
-
-        .data-intro p {
-          max-width: 550px;
-          margin: 0;
-          color: #8191a5;
-          font-size: 13px;
-          line-height: 1.8;
-        }
-
-        .data-purchase-card {
-          padding: 30px;
-          border: 1px solid #e4ecf6;
-          border-radius: 20px;
-          background: #fff;
-          box-shadow: 0 12px 35px #102c500b;
-        }
-
-        .data-card-heading {
-          display: flex;
-          justify-content: space-between;
+        .data-eyebrow {
+          display: inline-flex;
           align-items: center;
-          gap: 15px;
-        }
-
-        .data-card-heading h2,
-        .data-section-heading h2 {
-          margin: 7px 0 5px;
-          color: #193451;
-          font-size: 17px;
-          font-weight: 900;
-        }
-
-        .data-card-heading p,
-        .data-section-heading p {
-          margin: 0;
-          color: #8a99aa;
+          gap: 8px;
+          margin-bottom: 13px;
+          color: #9a7b38;
           font-size: 11px;
+          font-weight: 800;
+          letter-spacing: 1.8px;
+          text-transform: uppercase;
+        }
+
+        .data-eyebrow::before {
+          content: "";
+          width: 20px;
+          height: 1px;
+          background: #b59652;
+        }
+
+        .data-heading h1 {
+          margin: 0;
+          color: #171717;
+          font-size: clamp(30px, 5vw, 46px);
+          font-weight: 850;
+          letter-spacing: -2px;
+          line-height: 1.08;
+        }
+
+        .data-heading p {
+          max-width: 560px;
+          margin: 13px 0 0;
+          color: #777;
+          font-size: 14px;
           line-height: 1.7;
         }
 
-        .data-heading-icon {
-          width: 48px;
-          height: 48px;
+        .data-layout {
           display: grid;
-          place-items: center;
-          border-radius: 15px;
-          background: #eaf3ff;
-          font-size: 23px;
+          grid-template-columns: minmax(0, 1fr) 340px;
+          align-items: start;
+          gap: 22px;
         }
 
-        .data-network-grid {
+        .data-panel {
+          padding: 27px;
+          border: 1px solid #e9e7e1;
+          border-radius: 18px;
+          background: #fff;
+          box-shadow: 0 8px 35px rgba(0,0,0,.035);
+        }
+
+        .data-panel-title {
+          margin: 0 0 7px;
+          color: #171717;
+          font-size: 19px;
+          font-weight: 800;
+          letter-spacing: -.5px;
+        }
+
+        .data-panel-description {
+          margin: 0 0 25px;
+          color: #888;
+          font-size: 12px;
+          line-height: 1.6;
+        }
+
+        .data-field {
+          margin-bottom: 21px;
+        }
+
+        .data-field label {
+          display: block;
+          margin-bottom: 9px;
+          color: #343434;
+          font-size: 12px;
+          font-weight: 750;
+        }
+
+        .data-networks {
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 12px;
-          margin-top: 25px;
+          gap: 9px;
         }
 
-        .data-network-option {
-          min-width: 0;
-          min-height: 105px;
-          position: relative;
+        .data-network {
+          min-height: 65px;
           display: flex;
           flex-direction: column;
           align-items: center;
           justify-content: center;
-          gap: 10px;
-          border: 1px solid #e4ebf4;
-          border-radius: 14px;
-          background: #fff;
-          color: #43556e;
-          font-size: 11px;
-          cursor: pointer;
-          transition: 0.2s ease;
-        }
-
-        .data-network-option:hover {
-          border-color: #8bbcf0;
-          background: #f8fbff;
-        }
-
-        .data-network-option.active {
-          border: 2px solid #0875df;
-          background: #f0f7ff;
-          color: #0756b8;
-        }
-
-        .network-symbol {
-          width: 37px;
-          height: 37px;
-          display: grid;
-          place-items: center;
+          gap: 6px;
+          border: 1px solid #e8e7e2;
           border-radius: 11px;
-          font-size: 17px;
-          font-weight: 900;
+          background: #fff;
+          color: #555;
+          cursor: pointer;
+          transition: .18s ease;
         }
 
-        .network-symbol.mtn {
-          background: #fff1bd;
-          color: #d99a00;
+        .data-network:hover {
+          border-color: #b9a16d;
         }
 
-        .network-symbol.airtel {
-          background: #ffe8e9;
-          color: #df2938;
+        .data-network.active {
+          border-color: #a88b4c;
+          background: #faf7ef;
+          color: #6f5724;
+          box-shadow: inset 0 0 0 1px #a88b4c;
         }
 
-        .network-symbol.glo {
-          background: #e4f8e9;
-          color: #159443;
-        }
-
-        .network-symbol.9mobile {
-          background: #e2f7ef;
-          color: #078d66;
-        }
-
-        .network-check {
-          position: absolute;
-          top: 7px;
-          right: 9px;
-          color: #0875df;
-          font-weight: 900;
-        }
-
-        .data-form-section {
-          margin-top: 29px;
-          padding-top: 25px;
-          border-top: 1px solid #edf1f7;
-        }
-
-        .data-section-heading {
-          display: flex;
-          align-items: center;
-          gap: 13px;
-          margin-bottom: 20px;
-        }
-
-        .data-section-heading .data-step-label {
-          min-width: 48px;
-        }
-
-        .data-form-section label {
-          display: block;
-          margin-bottom: 9px;
-          color: #344a65;
+        .data-network strong {
           font-size: 12px;
           font-weight: 800;
         }
 
-        .data-input {
+        .data-network small {
+          color: #888;
+          font-size: 9px;
+        }
+
+        .data-input,
+        .data-select {
           width: 100%;
-          min-height: 53px;
-          padding: 0 14px;
-          border: 1px solid #dce6f1;
-          border-radius: 11px;
-          outline: none;
-          background: #fbfdff;
-          color: #203a59;
-          font-family: inherit;
-          font-size: 13px;
-        }
-
-        .data-input:focus {
-          border-color: #0875df;
-          box-shadow: 0 0 0 3px #0875df15;
-        }
-
-        .data-hint {
-          display: block;
-          margin-top: 9px;
-          color: #8a98aa;
-          font-size: 10px;
-          line-height: 1.7;
-        }
-
-        .data-error {
-          display: block;
-          margin-top: 8px;
-          color: #d73535;
-          font-size: 11px;
-        }
-
-        .data-amount-card {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 15px;
-          margin-top: 25px;
-          padding: 21px;
-          border: 1px solid #cfe3fa;
-          border-radius: 14px;
-          background: linear-gradient(135deg, #f0f7ff, #e5f2ff);
-        }
-
-        .data-amount-card div > span {
-          display: block;
-          margin-bottom: 8px;
-          color: #647b96;
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 1px;
-        }
-
-        .data-amount-card strong {
-          display: block;
-          color: #0756b8;
-          font-size: 29px;
-          font-weight: 900;
-        }
-
-        .data-amount-card small {
-          display: block;
-          margin-top: 7px;
-          color: #718096;
-          font-size: 10px;
-        }
-
-        .amount-check {
-          width: 37px;
-          height: 37px;
-          display: grid;
-          place-items: center;
-          border-radius: 50%;
-          background: #d9f7e9;
-          color: #11945e;
-          font-size: 17px;
-          font-weight: 900;
-        }
-
-        .data-purchase-button {
-          width: 100%;
-          min-height: 56px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 12px;
-          margin-top: 18px;
-          border: 0;
-          border-radius: 12px;
-          background: linear-gradient(120deg, #087be0, #0756b8);
-          color: #fff;
-          font-size: 14px;
-          font-weight: 900;
-          cursor: pointer;
-        }
-
-        .data-purchase-button:disabled {
-          opacity: 0.65;
-          cursor: wait;
-        }
-
-        .data-purchase-button span {
-          font-size: 20px;
-        }
-
-        .data-feedback {
-          margin-top: 16px;
-          padding: 14px;
-          border-radius: 10px;
-          font-size: 11px;
-          line-height: 1.8;
-        }
-
-        .data-feedback.success {
-          border: 1px solid #ccebd9;
-          background: #effbf4;
-          color: #187347;
-        }
-
-        .data-feedback.error {
-          border: 1px solid #f4d1d1;
-          background: #fff3f3;
-          color: #bd3942;
-        }
-
-        .data-test-notice {
-          display: flex;
-          align-items: flex-start;
-          gap: 10px;
-          margin-top: 24px;
-          padding: 14px;
-          border: 1px solid #dceaff;
-          border-radius: 11px;
-          background: #f2f7ff;
-          color: #58718d;
-          font-size: 10px;
-          line-height: 1.8;
-        }
-
-        .data-test-notice > span {
-          color: #0875df;
-          font-size: 15px;
-        }
-
-        .data-test-notice p {
-          margin: 0;
-        }
-
-        .data-footer {
-          padding: 27px 5px 10px;
-          color: #9aa7b6;
-          text-align: center;
-          font-size: 10px;
-        }
-
-        @media (max-width: 600px) {
-          .data-header {
-            min-height: 66px;
-            padding: 0 16px;
-          }
-
-          .data-brand {
-            font-size: 20px;
-          }
-
-          .data-header-right {
-            gap: 10px;
-            font-size: 8px;
-          }
-
-          .back-dashboard {
-            font-size: 10px;
-          }
-
-          .data-content {
-            padding-top: 35px;
-          }
-
-          .data-purchase-card {
-          padding: 30px;
-          border: 1px solid #e4ecf6;
-          border-radius: 20px;
-          background: #fff;
-          box-shadow: 0 12px 35px #102c500b;
-        }
-
-        .data-card-heading {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 15px;
-        }
-
-        .data-card-heading h2,
-        .data-section-heading h2 {
-          margin: 7px 0 5px;
-          color: #193451;
-          font-size: 17px;
-          font-weight: 900;
-        }
-
-        .data-card-heading p,
-        .data-section-heading p {
-          margin: 0;
-          color: #8a99aa;
-          font-size: 11px;
-          line-height: 1.7;
-        }
-
-        .data-heading-icon {
-          width: 48px;
           height: 48px;
-          display: grid;
-          place-items: center;
-          border-radius: 15px;
-          background: #eaf3ff;
-          font-size: 23px;
-        }
-
-        .data-network-grid {
-          display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 12px;
-          margin-top: 25px;
-        }
-
-        .data-network-option {
-          min-width: 0;
-          min-height: 105px;
-          position: relative;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          gap: 10px;
-          border: 1px solid #e4ebf4;
-          border-radius: 14px;
-          background: #fff;
-          color: #43556e;
-          font-size: 11px;
-          cursor: pointer;
-          transition: 0.2s ease;
-        }
-
-        .data-network-option:hover {
-          border-color: #8bbcf0;
-          background: #f8fbff;
-        }
-
-        .data-network-option.active {
-          border: 2px solid #0875df;
-          background: #f0f7ff;
-          color: #0756b8;
-        }
-
-        .network-symbol {
-          width: 37px;
-          height: 37px;
-          display: grid;
-          place-items: center;
-          border-radius: 11px;
-          font-size: 17px;
-          font-weight: 900;
-        }
-
-        .network-symbol.mtn {
-          background: #fff1bd;
-          color: #d99a00;
-        }
-
-        .network-symbol.airtel {
-          background: #ffe8e9;
-          color: #df2938;
-        }
-
-        .network-symbol.glo {
-          background: #e4f8e9;
-          color: #159443;
-        }
-
-        .network-symbol.9mobile {
-          background: #e2f7ef;
-          color: #078d66;
-        }
-
-        .network-check {
-          position: absolute;
-          top: 7px;
-          right: 9px;
-          color: #0875df;
-          font-weight: 900;
-        }
-
-        .data-form-section {
-          margin-top: 29px;
-          padding-top: 25px;
-          border-top: 1px solid #edf1f7;
-        }
-
-        .data-section-heading {
-          display: flex;
-          align-items: center;
-          gap: 13px;
-          margin-bottom: 20px;
-        }
-
-        .data-section-heading .data-step-label {
-          min-width: 48px;
-        }
-
-        .data-form-section label {
-          display: block;
-          margin-bottom: 9px;
-          color: #344a65;
-          font-size: 12px;
-          font-weight: 800;
-        }
-        .data-input {
-          width: 100%;
-          min-height: 53px;
           padding: 0 14px;
-          border: 1px solid #dce6f1;
-          border-radius: 11px;
+          border: 1px solid #e6e5e0;
+          border-radius: 10px;
           outline: none;
-          background: #fbfdff;
-          color: #203a59;
-          font-family: inherit;
+          background: #fff;
+          color: #222;
+          font: inherit;
           font-size: 13px;
+          transition: border-color .18s ease;
         }
 
-        .data-input:focus {
-          border-color: #0875df;
-          box-shadow: 0 0 0 3px #0875df15;
+        .data-input:focus,
+        .data-select:focus {
+          border-color: #a88b4c;
+          box-shadow: 0 0 0 3px rgba(168,139,76,.1);
         }
 
-        .data-hint {
-          display: block;
-          margin-top: 9px;
-          color: #8a98aa;
-          font-size: 10px;
-          line-height: 1.7;
+        .data-input::placeholder {
+          color: #aaa;
         }
 
-        .data-error {
-          display: block;
-          margin-top: 8px;
-          color: #d73535;
-          font-size: 11px;
+        .data-select:disabled {
+          background: #f7f7f5;
+          color: #999;
+          cursor: not-allowed;
         }
 
-        .data-amount-card {
+        .data-price-card {
+          margin-top: 24px;
+          padding: 19px;
+          border: 1px solid #ece8dd;
+          border-radius: 13px;
+          background: #faf9f6;
+        }
+
+        .data-price-row {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 15px;
-          margin-top: 25px;
-          padding: 21px;
-          border: 1px solid #cfe3fa;
-          border-radius: 14px;
-          background: linear-gradient(135deg, #f0f7ff, #e5f2ff);
+          gap: 12px;
+          color: #777;
+          font-size: 12px;
         }
 
-        .data-amount-card div > span {
-          display: block;
-          margin-bottom: 8px;
-          color: #647b96;
-          font-size: 10px;
+        .data-price-row + .data-price-row {
+          margin-top: 12px;
+        }
+
+        .data-price-row strong {
+          color: #222;
+          font-size: 13px;
           font-weight: 800;
-          letter-spacing: 1px;
         }
 
-        .data-amount-card strong {
-          display: block;
-          color: #0756b8;
-          font-size: 29px;
+        .data-price-total {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          margin-top: 16px;
+          padding-top: 15px;
+          border-top: 1px solid #e9e5dc;
+          color: #222;
+          font-size: 13px;
+          font-weight: 800;
+        }
+
+        .data-price-total strong {
+          color: #171717;
+          font-size: 22px;
           font-weight: 900;
+          letter-spacing: -.7px;
         }
 
-        .data-amount-card small {
-          display: block;
-          margin-top: 7px;
-          color: #718096;
-          font-size: 10px;
-        }
-
-        .amount-check {
-          width: 37px;
-          height: 37px;
-          display: grid;
-          place-items: center;
-          border-radius: 50%;
-          background: #d9f7e9;
-          color: #11945e;
-          font-size: 17px;
-          font-weight: 900;
-        }
-
-        .data-purchase-button {
+        .data-buy-button {
           width: 100%;
-          min-height: 56px;
+          min-height: 51px;
           display: flex;
           align-items: center;
           justify-content: center;
-          gap: 12px;
-          margin-top: 18px;
+          gap: 9px;
+          margin-top: 22px;
           border: 0;
-          border-radius: 12px;
-          background: linear-gradient(120deg, #087be0, #0756b8);
-          color: #fff;
-          font-size: 14px;
-          font-weight: 900;
-          cursor: pointer;
-        }
-
-        .data-purchase-button:disabled {
-          opacity: 0.65;
-          cursor: wait;
-        }
-
-        .data-purchase-button span {
-          font-size: 20px;
-        }
-
-        .data-feedback {
-          margin-top: 16px;
-          padding: 14px;
-          border-radius: 10px;
-          font-size: 11px;
-          line-height: 1.8;
-        }
-        
- .data-feedback.success {
-          border: 1px solid #ccebd9;
-          background: #effbf4;
-          color: #187347;
-        }
-
-        .data-feedback.error {
-          border: 1px solid #f4d1d1;
-          background: #fff3f3;
-          color: #bd3942;
-        }
-
-        .data-test-notice {
-          display: flex;
-          align-items: flex-start;
-          gap: 10px;
-          margin-top: 24px;
-          padding: 14px;
-          border: 1px solid #dceaff;
           border-radius: 11px;
-          background: #f2f7ff;
-          color: #58718d;
-          font-size: 10px;
-          line-height: 1.8;
+          background: #171717;
+          color: #fff;
+          font: inherit;
+          font-size: 13px;
+          font-weight: 800;
+          cursor: pointer;
+          transition: .18s ease;
         }
 
-        .data-test-notice > span {
-          color: #0875df;
-          font-size: 15px;
+        .data-buy-button:hover:not(:disabled) {
+          background: #3a3020;
+          transform: translateY(-1px);
         }
 
-        .data-test-notice p {
+        .data-buy-button:disabled {
+          opacity: .55;
+          cursor: not-allowed;
+        }
+
+        .data-notice {
+          margin-top: 15px;
+          padding: 12px 14px;
+          border-radius: 9px;
+          font-size: 12px;
+          line-height: 1.6;
+        }
+
+        .data-notice.error {
+          border: 1px solid #f0d0cc;
+          background: #fff6f5;
+          color: #a83226;
+        }
+
+        .data-notice.success {
+          border: 1px solid #cde8d4;
+          background: #f3fbf5;
+          color: #24733b;
+        }
+
+        .data-notice.pending {
+          border: 1px solid #eadfbd;
+          background: #fffaf0;
+          color: #806323;
+        }
+
+        .data-side-card {
+          padding: 24px;
+          border: 1px solid #e9e7e1;
+          border-radius: 18px;
+          background: #fff;
+          box-shadow: 0 8px 35px rgba(0,0,0,.035);
+        }
+
+        .data-side-card + .data-side-card {
+          margin-top: 17px;
+        }
+
+        .data-side-icon {
+          width: 39px;
+          height: 39px;
+          display: grid;
+          place-items: center;
+          margin-bottom: 16px;
+          border-radius: 11px;
+          background: #f7f3e9;
+          color: #8c7037;
+          font-size: 17px;
+        }
+
+        .data-side-card h3 {
+          margin: 0 0 8px;
+          color: #222;
+          font-size: 14px;
+          font-weight: 850;
+        }
+
+        .data-side-card p {
           margin: 0;
+          color: #858585;
+          font-size: 12px;
+          line-height: 1.7;
+        }
+
+        .data-side-list {
+          display: grid;
+          gap: 13px;
+          margin-top: 18px;
+        }
+
+        .data-side-list span {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          color: #555;
+          font-size: 11px;
+          font-weight: 650;
+        }
+
+        .data-side-list span::before {
+          content: "✓";
+          width: 17px;
+          height: 17px;
+          display: grid;
+          place-items: center;
+          border-radius: 50%;
+          background: #f1f5ef;
+          color: #527b4c;
+          font-size: 10px;
+          font-weight: 900;
+        }
+
+        .data-loading {
+          padding: 17px;
+          border: 1px dashed #e3dfd5;
+          border-radius: 10px;
+          color: #888;
+          font-size: 12px;
+          text-align: center;
         }
 
         .data-footer {
-          padding: 27px 5px 10px;
-          color: #9aa7b6;
-          text-align: center;
+          margin-top: 35px;
+          padding-top: 19px;
+          border-top: 1px solid #eae8e2;
+          color: #999;
           font-size: 10px;
+          text-align: center;
         }
 
-        @media (max-width: 600px) {
-          .data-header {
-            min-height: 66px;
-            padding: 0 16px;
+        @media (max-width: 760px) {
+          .data-layout {
+            grid-template-columns: 1fr;
           }
 
-          .data-brand {
-            font-size: 20px;
+          .data-side-column {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
           }
 
-          .data-header-right {
-            gap: 10px;
-            font-size: 8px;
-          }
-
-          .back-dashboard {
-            font-size: 10px;
-          }
-
-          .data-content {
-            padding-top: 35px;
-          }
-
-          .data-purchase-card {
-            padding: 21px 15px;
-          }
-
-          .data-network-grid {
-            gap: 7px;
-          }
-
-          .data-network-option {
-            min-height: 88px;
-            font-size: 9px;
-          }
-
-          .network-symbol {
-            width: 32px;
-            height: 32px;
+          .data-side-card + .data-side-card {
+            margin-top: 0;
           }
         }
 
-        @media (max-width: 370px) {
-          .data-network-grid {
-            gap: 5px;
+        @media (max-width: 520px) {
+          .data-page-content {
+            width: min(100% - 28px, 1080px);
+            padding: 35px 0 55px;
           }
 
-          .data-network-option {
-            min-height: 80px;
-            font-size: 8px;
+          .data-panel {
+            padding: 19px;
           }
 
-          .data-header-right > span {
-            display: none;
+          .data-side-column {
+            grid-template-columns: 1fr;
+          }
+
+          .data-networks {
+            gap: 6px;
+          }
+
+          .data-network {
+            min-height: 59px;
+          }
+
+          .data-network strong {
+            font-size: 11px;
           }
         }
       `}</style>
