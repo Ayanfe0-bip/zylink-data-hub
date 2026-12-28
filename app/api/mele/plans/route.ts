@@ -67,7 +67,7 @@ const response = await fetch(
   {
     method: "GET",
     headers: {
-      Authorization: `Token ${apiKey}`,
+      Authorization: `Bearer ${apiKey}`,
       Accept: "application/json",
     },
     cache: "no-store",
