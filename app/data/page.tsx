@@ -774,4 +774,255 @@ export default function DataPage() {
           }
 
           .data-purchase-card {
-            padding: 21px 15
+          padding: 30px;
+          border: 1px solid #e4ecf6;
+          border-radius: 20px;
+          background: #fff;
+          box-shadow: 0 12px 35px #102c500b;
+        }
+
+        .data-card-heading {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 15px;
+        }
+
+        .data-card-heading h2,
+        .data-section-heading h2 {
+          margin: 7px 0 5px;
+          color: #193451;
+          font-size: 17px;
+          font-weight: 900;
+        }
+
+        .data-card-heading p,
+        .data-section-heading p {
+          margin: 0;
+          color: #8a99aa;
+          font-size: 11px;
+          line-height: 1.7;
+        }
+
+        .data-heading-icon {
+          width: 48px;
+          height: 48px;
+          display: grid;
+          place-items: center;
+          border-radius: 15px;
+          background: #eaf3ff;
+          font-size: 23px;
+        }
+
+        .data-network-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 12px;
+          margin-top: 25px;
+        }
+
+        .data-network-option {
+          min-width: 0;
+          min-height: 105px;
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          border: 1px solid #e4ebf4;
+          border-radius: 14px;
+          background: #fff;
+          color: #43556e;
+          font-size: 11px;
+          cursor: pointer;
+          transition: 0.2s ease;
+        }
+
+        .data-network-option:hover {
+          border-color: #8bbcf0;
+          background: #f8fbff;
+        }
+
+        .data-network-option.active {
+          border: 2px solid #0875df;
+          background: #f0f7ff;
+          color: #0756b8;
+        }
+
+        .network-symbol {
+          width: 37px;
+          height: 37px;
+          display: grid;
+          place-items: center;
+          border-radius: 11px;
+          font-size: 17px;
+          font-weight: 900;
+        }
+
+        .network-symbol.mtn {
+          background: #fff1bd;
+          color: #d99a00;
+        }
+
+        .network-symbol.airtel {
+          background: #ffe8e9;
+          color: #df2938;
+        }
+
+        .network-symbol.glo {
+          background: #e4f8e9;
+          color: #159443;
+        }
+
+        .network-symbol.9mobile {
+          background: #e2f7ef;
+          color: #078d66;
+        }
+
+        .network-check {
+          position: absolute;
+          top: 7px;
+          right: 9px;
+          color: #0875df;
+          font-weight: 900;
+        }
+
+        .data-form-section {
+          margin-top: 29px;
+          padding-top: 25px;
+          border-top: 1px solid #edf1f7;
+        }
+
+        .data-section-heading {
+          display: flex;
+          align-items: center;
+          gap: 13px;
+          margin-bottom: 20px;
+        }
+
+        .data-section-heading .data-step-label {
+          min-width: 48px;
+        }
+
+        .data-form-section label {
+          display: block;
+          margin-bottom: 9px;
+          color: #344a65;
+          font-size: 12px;
+          font-weight: 800;
+        }
+        .data-input {
+          width: 100%;
+          min-height: 53px;
+          padding: 0 14px;
+          border: 1px solid #dce6f1;
+          border-radius: 11px;
+          outline: none;
+          background: #fbfdff;
+          color: #203a59;
+          font-family: inherit;
+          font-size: 13px;
+        }
+
+        .data-input:focus {
+          border-color: #0875df;
+          box-shadow: 0 0 0 3px #0875df15;
+        }
+
+        .data-hint {
+          display: block;
+          margin-top: 9px;
+          color: #8a98aa;
+          font-size: 10px;
+          line-height: 1.7;
+        }
+
+        .data-error {
+          display: block;
+          margin-top: 8px;
+          color: #d73535;
+          font-size: 11px;
+        }
+
+        .data-amount-card {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 15px;
+          margin-top: 25px;
+          padding: 21px;
+          border: 1px solid #cfe3fa;
+          border-radius: 14px;
+          background: linear-gradient(135deg, #f0f7ff, #e5f2ff);
+        }
+
+        .data-amount-card div > span {
+          display: block;
+          margin-bottom: 8px;
+          color: #647b96;
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 1px;
+        }
+
+        .data-amount-card strong {
+          display: block;
+          color: #0756b8;
+          font-size: 29px;
+          font-weight: 900;
+        }
+
+        .data-amount-card small {
+          display: block;
+          margin-top: 7px;
+          color: #718096;
+          font-size: 10px;
+        }
+
+        .amount-check {
+          width: 37px;
+          height: 37px;
+          display: grid;
+          place-items: center;
+          border-radius: 50%;
+          background: #d9f7e9;
+          color: #11945e;
+          font-size: 17px;
+          font-weight: 900;
+        }
+
+        .data-purchase-button {
+          width: 100%;
+          min-height: 56px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+          margin-top: 18px;
+          border: 0;
+          border-radius: 12px;
+          background: linear-gradient(120deg, #087be0, #0756b8);
+          color: #fff;
+          font-size: 14px;
+          font-weight: 900;
+          cursor: pointer;
+        }
+
+        .data-purchase-button:disabled {
+          opacity: 0.65;
+          cursor: wait;
+        }
+
+        .data-purchase-button span {
+          font-size: 20px;
+        }
+
+        .data-feedback {
+          margin-top: 16px;
+          padding: 14px;
+          border-radius: 10px;
+          font-size: 11px;
+          line-height: 1.8;
+        }
+        
