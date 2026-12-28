@@ -1026,3 +1026,105 @@ export default function DataPage() {
           line-height: 1.8;
         }
         
+ .data-feedback.success {
+          border: 1px solid #ccebd9;
+          background: #effbf4;
+          color: #187347;
+        }
+
+        .data-feedback.error {
+          border: 1px solid #f4d1d1;
+          background: #fff3f3;
+          color: #bd3942;
+        }
+
+        .data-test-notice {
+          display: flex;
+          align-items: flex-start;
+          gap: 10px;
+          margin-top: 24px;
+          padding: 14px;
+          border: 1px solid #dceaff;
+          border-radius: 11px;
+          background: #f2f7ff;
+          color: #58718d;
+          font-size: 10px;
+          line-height: 1.8;
+        }
+
+        .data-test-notice > span {
+          color: #0875df;
+          font-size: 15px;
+        }
+
+        .data-test-notice p {
+          margin: 0;
+        }
+
+        .data-footer {
+          padding: 27px 5px 10px;
+          color: #9aa7b6;
+          text-align: center;
+          font-size: 10px;
+        }
+
+        @media (max-width: 600px) {
+          .data-header {
+            min-height: 66px;
+            padding: 0 16px;
+          }
+
+          .data-brand {
+            font-size: 20px;
+          }
+
+          .data-header-right {
+            gap: 10px;
+            font-size: 8px;
+          }
+
+          .back-dashboard {
+            font-size: 10px;
+          }
+
+          .data-content {
+            padding-top: 35px;
+          }
+
+          .data-purchase-card {
+            padding: 21px 15px;
+          }
+
+          .data-network-grid {
+            gap: 7px;
+          }
+
+          .data-network-option {
+            min-height: 88px;
+            font-size: 9px;
+          }
+
+          .network-symbol {
+            width: 32px;
+            height: 32px;
+          }
+        }
+
+        @media (max-width: 370px) {
+          .data-network-grid {
+            gap: 5px;
+          }
+
+          .data-network-option {
+            min-height: 80px;
+            font-size: 8px;
+          }
+
+          .data-header-right > span {
+            display: none;
+          }
+        }
+      `}</style>
+    </main>
+  );
+}
