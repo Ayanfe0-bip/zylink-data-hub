@@ -28,11 +28,7 @@ const NETWORK_NAMES: Record<string, string> = {
 };
 
 function calculateSellingPrice(price: number) {
-  const protectedPrice = Math.max(
-    price * 1.05,
-    price + 20
-  );
-
+  const protectedPrice = Math.max(price * 1.05, price + 20);
   return Math.ceil(protectedPrice / 10) * 10;
 }
 
@@ -64,13 +60,11 @@ async function getLivePlans(apiKey: string) {
     );
   }
 
-  const plans = Array.isArray(result?.data?.plans)
+  return Array.isArray(result?.data?.plans)
     ? result.data.plans
     : Array.isArray(result?.plans)
       ? result.plans
       : [];
-
-  return plans;
 }
 
 async function checkProviderStatus(
@@ -99,7 +93,7 @@ async function checkProviderStatus(
 }
 
 async function processFinalStatus(
-  supabase: ReturnType<typeof createAdminClient>,
+  supabase: any,
   transaction: any,
   providerData: any
 ) {
@@ -119,9 +113,10 @@ async function processFinalStatus(
   const network = String(metadata.network || "").toUpperCase();
   const phone = normalizePhone(metadata.phone);
 
-  const receivedNetwork = NETWORK_NAMES[
-    String(providerData.network || "").toUpperCase()
-  ];
+  const receivedNetwork =
+    NETWORK_NAMES[
+      String(providerData.network || "").toUpperCase()
+    ];
 
   const receivedPhone = normalizePhone(
     providerData.mobile_number || providerData.phone_number
@@ -176,19 +171,104 @@ async function processFinalStatus(
   };
 }
 
+/**
+ * Handles an existing purchase without submitting another provider order.
+ * Used for both normal retries and duplicate reservation responses.
+ */
+async function handleExistingTransaction(
+  supabase: any,
+  apiKey: string,
+  existing: any,
+  network: string,
+  phone: string,
+  planId: number
+) {
+  const oldMetadata = existing.metadata || {};
+
+  if (
+    existing.transaction_type !== "PURCHASE" ||
+    String(oldMetadata.network || "").toUpperCase() !== network ||
+    normalizePhone(oldMetadata.phone) !== phone ||
+    Number(oldMetadata.planId) !== planId
+  ) {
+    return NextResponse.json(
+      {
+        ok: false,
+        message: "This request reference belongs to another order.",
+      },
+      { status: 409 }
+    );
+  }
+
+  if (existing.status === "SUCCESS") {
+    return NextResponse.json({
+      ok: true,
+      status: "SUCCESS",
+      reference: existing.payment_reference,
+      message: "This purchase has already been completed.",
+    });
+  }
+
+  if (existing.status === "FAILED") {
+    return NextResponse.json({
+      ok: false,
+      status: "FAILED",
+      reference: existing.payment_reference,
+      message:
+        "This purchase has already failed and been refunded.",
+    });
+  }
+
+  // Check the original provider reference.
+  // Never submit another order for this idempotency key.
+  const previousStatus = await checkProviderStatus(
+    apiKey,
+    existing.payment_reference
+  );
+
+  if (previousStatus) {
+    const outcome = await processFinalStatus(
+      supabase,
+      existing,
+      previousStatus
+    );
+
+    return NextResponse.json({
+      ok: outcome.status === "SUCCESS",
+      ...outcome,
+      reference: existing.payment_reference,
+    });
+  }
+
+  return NextResponse.json(
+    {
+      ok: true,
+      status: "PENDING",
+      reference: existing.payment_reference,
+      message:
+        "Your previous request is being checked. Please do not submit another order.",
+    },
+    { status: 202 }
+  );
+}
+
 export async function POST(request: Request) {
   try {
     const apiKey = process.env.MELE_DATA_API_KEY;
 
     if (!apiKey) {
       return NextResponse.json(
-        { ok: false, message: "MeleData API key is missing." },
+        {
+          ok: false,
+          message: "MeleData API key is missing.",
+        },
         { status: 500 }
       );
     }
 
     // Authenticate the signed-in customer.
     const authClient = await createClient();
+
     const { data: claimsData, error: authError } =
       await authClient.auth.getClaims();
 
@@ -196,7 +276,10 @@ export async function POST(request: Request) {
 
     if (authError || !customerId) {
       return NextResponse.json(
-        { ok: false, message: "Please sign in to continue." },
+        {
+          ok: false,
+          message: "Please sign in to continue.",
+        },
         { status: 401 }
       );
     }
@@ -212,14 +295,20 @@ export async function POST(request: Request) {
 
     if (!NETWORK_CODES[network]) {
       return NextResponse.json(
-        { ok: false, message: "Invalid network selected." },
+        {
+          ok: false,
+          message: "Invalid network selected.",
+        },
         { status: 400 }
       );
     }
 
     if (!Number.isInteger(planId) || planId <= 0) {
       return NextResponse.json(
-        { ok: false, message: "Invalid data plan selected." },
+        {
+          ok: false,
+          message: "Invalid data plan selected.",
+        },
         { status: 400 }
       );
     }
@@ -261,74 +350,19 @@ export async function POST(request: Request) {
         .maybeSingle();
 
     if (existingError) {
-      throw new Error("Unable to verify previous purchase attempts.");
+      throw new Error(
+        "Unable to verify previous purchase attempts."
+      );
     }
 
     if (existing) {
-      const oldMetadata = existing.metadata || {};
-
-      if (
-        existing.transaction_type !== "PURCHASE" ||
-        String(oldMetadata.network) !== network ||
-        String(oldMetadata.phone) !== phone ||
-        Number(oldMetadata.planId) !== planId
-      ) {
-        return NextResponse.json(
-          {
-            ok: false,
-            message: "This request reference belongs to another order.",
-          },
-          { status: 409 }
-        );
-      }
-
-      if (existing.status === "SUCCESS") {
-        return NextResponse.json({
-          ok: true,
-          status: "SUCCESS",
-          reference: existing.payment_reference,
-          message: "This purchase has already been completed.",
-        });
-      }
-
-      if (existing.status === "FAILED") {
-        return NextResponse.json({
-          ok: false,
-          status: "FAILED",
-          reference: existing.payment_reference,
-          message: "This purchase has already failed and been refunded.",
-        });
-      }
-
-      // Never submit a duplicate provider order.
-      const previousStatus = await checkProviderStatus(
+      return await handleExistingTransaction(
+        supabase,
         apiKey,
-        existing.payment_reference
-      );
-
-      if (previousStatus) {
-        const outcome = await processFinalStatus(
-          supabase,
-          existing,
-          previousStatus
-        );
-
-        return NextResponse.json({
-          ok: outcome.status === "SUCCESS",
-          ...outcome,
-          reference: existing.payment_reference,
-        });
-      }
-
-      return NextResponse.json(
-        {
-          ok: true,
-          status: "PENDING",
-          reference: existing.payment_reference,
-          message:
-            "Your previous request is being checked. Please do not submit another order.",
-        },
-        { status: 202 }
+        existing,
+        network,
+        phone,
+        planId
       );
     }
 
@@ -338,14 +372,17 @@ export async function POST(request: Request) {
     const providerPlan = rawPlans.find(
       (item: any) =>
         Number(item.plan_id) === planId &&
-        NETWORK_NAMES[String(item.network).toUpperCase()] === network
+        NETWORK_NAMES[
+          String(item.network).toUpperCase()
+        ] === network
     );
 
     if (!providerPlan) {
       return NextResponse.json(
         {
           ok: false,
-          message: "This plan is no longer available from MeleData.",
+          message:
+            "This plan is no longer available from MeleData.",
         },
         { status: 400 }
       );
@@ -355,7 +392,10 @@ export async function POST(request: Request) {
 
     if (!Number.isFinite(providerPrice) || providerPrice <= 0) {
       return NextResponse.json(
-        { ok: false, message: "Invalid provider plan price." },
+        {
+          ok: false,
+          message: "Invalid provider plan price.",
+        },
         { status: 502 }
       );
     }
@@ -379,7 +419,7 @@ export async function POST(request: Request) {
       sellingPrice,
     };
 
-    // Reserve the customer's wallet before any provider purchase.
+    // Reserve the customer's wallet before provider submission.
     const { data: reservation, error: reservationError } =
       await supabase.rpc("reserve_mele_data_purchase", {
         p_customer_id: customerId,
@@ -391,10 +431,15 @@ export async function POST(request: Request) {
       });
 
     if (reservationError) {
-      console.error("Wallet reservation failed:", reservationError);
+      console.error(
+        "Wallet reservation failed:",
+        reservationError
+      );
 
       if (
-        reservationError.message?.includes("INSUFFICIENT_BALANCE")
+        reservationError.message?.includes(
+          "INSUFFICIENT_BALANCE"
+        )
       ) {
         return NextResponse.json(
           {
@@ -414,14 +459,43 @@ export async function POST(request: Request) {
       );
     }
 
+    // IMPORTANT:
+    // A duplicate reservation must be retrieved and checked.
+    // It must never trigger another provider purchase.
     if (reservation?.duplicate) {
-      return NextResponse.json(
-        {
-          ok: true,
-          status: "PENDING",
-          message: "This purchase request has already been reserved.",
-        },
-        { status: 202 }
+      const { data: duplicateTransaction, error: duplicateError } =
+        await supabase
+          .from("wallet_transactions")
+          .select("*")
+          .eq("customer_id", customerId)
+          .eq("idempotency_key", idempotencyKey)
+          .maybeSingle();
+
+      if (duplicateError) {
+        throw new Error(
+          "Unable to retrieve the existing reserved purchase."
+        );
+      }
+
+      if (!duplicateTransaction) {
+        return NextResponse.json(
+          {
+            ok: true,
+            status: "PENDING",
+            message:
+              "This purchase is already reserved. Its transaction record is being reconciled. Please do not submit another order.",
+          },
+          { status: 202 }
+        );
+      }
+
+      return await handleExistingTransaction(
+        supabase,
+        apiKey,
+        duplicateTransaction,
+        network,
+        phone,
+        planId
       );
     }
 
@@ -434,7 +508,9 @@ export async function POST(request: Request) {
         .single();
 
     if (transactionError || !transaction) {
-      throw new Error("Unable to retrieve reserved transaction.");
+      throw new Error(
+        "Unable to retrieve reserved transaction."
+      );
     }
 
     // Submit the LIVE order using the same reference.
@@ -458,7 +534,10 @@ export async function POST(request: Request) {
         signal: AbortSignal.timeout(20000),
       });
     } catch (error) {
-      console.error("MeleData submission uncertain:", error);
+      console.error(
+        "MeleData submission uncertain:",
+        error
+      );
 
       // Do not refund: the provider may have received the order.
       return NextResponse.json(
@@ -498,12 +577,15 @@ export async function POST(request: Request) {
     }
 
     // A successful HTTP response may still mean processing.
-    // Even an HTTP error is not automatically refunded here.
-    console.error("MeleData order awaiting status confirmation:", {
-      httpStatus: providerResponse.status,
-      providerResult,
-      reference: paymentReference,
-    });
+    // An HTTP error is not automatically refunded here.
+    console.error(
+      "MeleData order awaiting status confirmation:",
+      {
+        httpStatus: providerResponse.status,
+        providerResult,
+        reference: paymentReference,
+      }
+    );
 
     return NextResponse.json(
       {
@@ -516,7 +598,10 @@ export async function POST(request: Request) {
       { status: 202 }
     );
   } catch (error) {
-    console.error("Zylink MeleData purchase error:", error);
+    console.error(
+      "Zylink MeleData purchase error:",
+      error
+    );
 
     return NextResponse.json(
       {
